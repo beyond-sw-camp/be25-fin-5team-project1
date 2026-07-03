@@ -27,7 +27,7 @@
             />
           </FormField>
 
-          <Input id="intangible-assignment-asset-code" :model-value="selectedAssetInfo.assetCode" label="자산 번호" disabled />
+          <Input id="intangible-assignment-asset-code" :model-value="selectedAssetInfo.assetCode" label="자산 코드" disabled />
           <Input id="intangible-assignment-product-name" :model-value="selectedAssetInfo.productName" label="제품명" disabled />
           <Input id="intangible-assignment-status" :model-value="selectedAssetInfo.statusLabel" label="자산 상태" disabled />
           <Input id="intangible-assignment-seat-count" :model-value="selectedAssetInfo.seatUsage" label="배정 가능 자리" disabled />
