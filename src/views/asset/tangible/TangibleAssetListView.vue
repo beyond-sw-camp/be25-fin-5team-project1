@@ -902,7 +902,7 @@ const loadAllAssignmentAssetsByStatus = async (
     })
 
     assets.push(...response.data.content)
-    isLastPage = response.data.last || page + 1 >= response.data.totalPages
+    isLastPage = page + 1 >= response.data.totalPages
     page += 1
   }
 
