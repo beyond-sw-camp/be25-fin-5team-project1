@@ -27,7 +27,7 @@
             />
           </FormField>
 
-          <Input id="assignment-asset-code" v-model="selectedAssetInfo.assetCode" label="자산 번호" disabled />
+          <Input id="assignment-asset-code" v-model="selectedAssetInfo.assetCode" label="자산 코드" disabled />
           <Input id="assignment-product-name" v-model="selectedAssetInfo.productName" label="제품명" disabled />
           <Input id="assignment-status" v-model="selectedAssetInfo.statusLabel" label="자산 상태" disabled />
         </div>

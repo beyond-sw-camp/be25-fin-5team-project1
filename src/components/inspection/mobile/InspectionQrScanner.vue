@@ -28,7 +28,7 @@
           카메라를 사용할 수 없습니다.
         </p>
         <p class="mt-2 text-xs leading-relaxed text-text-sub">
-          {{ message || '자산 번호를 직접 입력해주세요.' }}
+          {{ message || '자산 코드를 직접 입력해주세요.' }}
         </p>
       </div>
 
@@ -41,7 +41,7 @@
           id="mobile-inspection-manual-code"
           v-model="manualCode"
           class="min-w-0 flex-1"
-          placeholder="자산 번호 입력"
+          placeholder="자산 코드 입력"
           @keyup.enter="emitDetected"
         />
         <Button class="w-20" @click="emitDetected">
@@ -81,7 +81,7 @@ const canTryCamera = ref(true)
 
 const helperText = computed(() => (
   canTryCamera.value
-    ? 'QR 인식이 어렵다면 자산 번호를 직접 입력해주세요.'
+    ? 'QR 인식이 어렵다면 자산 코드를 직접 입력해주세요.'
     : '현재 접속 환경에서는 직접 입력으로 검수를 진행해주세요.'
 ))
 
@@ -147,7 +147,7 @@ function getCameraErrorMessage(error: unknown) {
     }
   }
 
-  return '카메라를 시작하지 못했습니다. 자산 번호를 직접 입력해주세요.'
+  return '카메라를 시작하지 못했습니다. 자산 코드를 직접 입력해주세요.'
 }
 
 async function stopCamera() {
@@ -173,7 +173,7 @@ async function handleDetected(value: string) {
 function emitDetected() {
   const code = manualCode.value.trim()
   if (!code) {
-    message.value = '자산 번호를 입력해주세요.'
+    message.value = '자산 코드를 입력해주세요.'
     return
   }
 

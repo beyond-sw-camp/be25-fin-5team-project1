@@ -11,7 +11,7 @@
         </h2>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Input id="edit-productName" v-model="assetEditForm.productName" label="제품명" disabled />
-          <Input id="edit-assetCode" v-model="assetEditForm.assetCode" label="자산 번호" disabled />
+          <Input id="edit-assetCode" v-model="assetEditForm.assetCode" label="자산 코드" disabled />
           <FormField label="자산 상태" required>
             <Dropdown v-model="assetEditForm.statusLabel" :options="editableStatusOptions" :disabled="!canUpdateAsset" />
           </FormField>
