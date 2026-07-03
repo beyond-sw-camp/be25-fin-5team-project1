@@ -156,7 +156,7 @@ interface DemoAccountGroup {
 const commonDemoAccounts: DemoAccount[] = [
   { label: '시스템 관리자', companyCode: 'assetieum', memberNo: 'superadmin' },
   { label: '최고 관리자', companyCode: 'hanwha', memberNo: 'admin' },
-  { label: '구매자산팀', companyCode: 'hanwha', memberNo: 'EMP0001' },
+  { label: '구매자산팀장', companyCode: 'hanwha', memberNo: 'EMP0001' },
 ]
 
 const testerDemoAccountGroups: DemoAccountGroup[] = [
@@ -164,16 +164,16 @@ const testerDemoAccountGroups: DemoAccountGroup[] = [
     label: '테스터 1',
     accounts: [
       { label: '구매자산팀1', companyCode: 'hanwha', memberNo: 'EMP0002' },
-      { label: '부서책임자1', companyCode: 'hanwha', memberNo: 'EMP0003' },
+      { label: '부서책임자1', companyCode: 'hanwha', memberNo: 'EMP0004' },
       { label: '사원1', companyCode: 'hanwha', memberNo: 'EMP0005' },
     ],
   },
   {
     label: '테스터 2',
     accounts: [
-      { label: '구매자산팀2', companyCode: 'hanwha', memberNo: 'EMP0014' },
-      { label: '부서책임자2', companyCode: 'hanwha', memberNo: 'EMP0015' },
-      { label: '사원2', companyCode: 'hanwha', memberNo: 'EMP0016' },
+      { label: '구매자산팀2', companyCode: 'hanwha', memberNo: 'EMP0012' },
+      { label: '부서책임자2', companyCode: 'hanwha', memberNo: 'EMP0013' },
+      { label: '사원2', companyCode: 'hanwha', memberNo: 'EMP0015' },
     ],
   },
 ]
