@@ -103,7 +103,7 @@
             <Input
               id="keyword"
               v-model="searchParams.keyword"
-              placeholder="제품명, 자산번호로 검색"
+              placeholder="제품명, 자산 코드로 검색"
               autocomplete="off"
               @keyup.enter="handleSearch"
             />
