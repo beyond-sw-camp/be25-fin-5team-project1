@@ -73,14 +73,20 @@ export interface DepartmentChangeRequest {
   departmentId: string
 }
 
-export interface MemberResignResponse {
+export interface MemberOffboardingStartRequest {
+  resignedAt?: string | null
+  reason?: string | null
+}
+
+export interface MemberOffboardingStartResponse {
   memberId: string
-  memberNo: string
-  name: string
-  status: 'RESIGNED'
+  memberName: string
+  memberStatus: 'RESIGNED'
   returnedTangibleAssetCount: number
-  returnedIntangibleAssetCount: number
+  endedIntangibleAssignmentCount: number
+  remainingTargetCount: number
   resignedAt: string
+  reason?: string | null
 }
 
 export interface DepartmentChangeResponse {
