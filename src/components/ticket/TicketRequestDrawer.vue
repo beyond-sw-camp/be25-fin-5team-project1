@@ -1222,7 +1222,10 @@ const selectionItemOptions = computed(() => {
     ))
   }
   if (selectedKind.value === 'STANDARD_ASSET_REQUEST') {
-    return itemOptions.value.filter((item) => item.assetType === selectionAssetType.value)
+    return itemOptions.value.filter((item) => (
+      item.assetType === selectionAssetType.value
+      && !isUnavailableNonStandardItem(item)
+    ))
   }
   if (selectedKind.value === 'RENTAL') {
     return itemOptions.value.filter((item) => item.assetType === 'TANGIBLE')
@@ -1235,6 +1238,10 @@ const selectionItemOptions = computed(() => {
   }
   return itemOptions.value
 })
+
+function isUnavailableNonStandardItem(item: SelectableAsset) {
+  return !isStandardItem(item.isStandard) && item.availableCount === 0
+}
 
 const selectionItemGroups = computed(() => (
   selectedKind.value === 'STANDARD_ASSET_REQUEST' ? itemOptionGroups.value : []

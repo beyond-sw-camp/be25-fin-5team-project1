@@ -41,7 +41,7 @@
 
         <div v-if="registerForm.targetType === 'CATEGORY'" class="space-y-2" data-dropdown-panel>
           <label class="text-sm font-semibold text-text-main" for="inspection-target-category">
-            대상 품목
+            대상 카테고리
           </label>
           <Dropdown
             id="inspection-target-category"
@@ -195,7 +195,7 @@ const FormField = defineComponent({
 const TARGET_TYPE_LABEL: Record<InspectionTargetType, string> = {
   ALL: '전체 자산',
   DEPARTMENT: '부서',
-  CATEGORY: '품목',
+  CATEGORY: '카테고리',
 }
 
 const departments = ref<Department[]>([])

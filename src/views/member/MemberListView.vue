@@ -274,8 +274,8 @@
     <ConfirmationModal
       :is-open="Boolean(memberToResign)"
       title="퇴사 처리"
-      :message="`'${memberToResign?.name ?? ''}' 사원을 퇴사 처리하시겠습니까? 배정된 자산은 즉시 회수 처리됩니다.`"
-      confirm-text="퇴사 처리"
+      :message="`'${memberToResign?.name ?? ''}' 사원의 퇴사 처리를 시작하시겠습니까? 보유 자산과 진행 중인 티켓이 남아 있으면 처리할 수 없습니다.`"
+      confirm-text="처리 시작"
       :loading="isResigning"
       @cancel="memberToResign = null"
       @confirm="handleResignMember"
@@ -697,19 +697,15 @@ function requestResign(member: Member) {
   memberToResign.value = member
 }
 
-// TODO: 퇴사 처리 API 개발 중
 async function handleResignMember() {
   const member = memberToResign.value
   if (!member) return
 
   isResigning.value = true
   try {
-    const response = await memberApi.resign(member.memberId)
+    await memberApi.startOffboarding(member.memberId)
     memberToResign.value = null
-    notificationStore.success(
-      '퇴사 처리가 완료되었습니다.',
-      `유형자산 ${response.data.returnedTangibleAssetCount}개, 무형자산 ${response.data.returnedIntangibleAssetCount}개가 회수 처리되었습니다.`,
-    )
+    notificationStore.success('퇴사 처리가 시작되었습니다.')
     await refreshMemberRelatedData()
   } catch (error) {
     notificationStore.error(
