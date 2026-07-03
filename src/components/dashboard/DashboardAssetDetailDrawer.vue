@@ -322,7 +322,9 @@ async function loadDetails() {
       const filteredContent = response.data.content.filter((item) => item.assetType === requestedAssetType)
       const hasMismatchedType = filteredContent.length !== response.data.content.length
 
-      rows.value = filteredContent.map((item) => toOwnedRow(item, ownedStatus))
+      rows.value = normalizeOwnedContent(filteredContent)
+        .slice(0, PAGE_SIZE)
+        .map((item, index) => toOwnedRow(item, ownedStatus, page, index))
       totalElements.value = hasMismatchedType ? filteredContent.length : response.data.totalElements
       totalPages.value = hasMismatchedType
         ? Math.max(Math.ceil(filteredContent.length / PAGE_SIZE), 1)
@@ -358,12 +360,37 @@ async function loadDetails() {
   }
 }
 
-function toOwnedRow(item: OwnedAssetDetail, status: OwnedAssetDetailStatus): DetailRow {
+function normalizeOwnedContent(items: OwnedAssetDetail[]) {
+  const uniqueItems = new Map<string, OwnedAssetDetail>()
+
+  for (const item of items) {
+    const key = [
+      item.assetType,
+      item.assetId,
+      item.renterId ?? 'unassigned',
+    ].join(':')
+    uniqueItems.set(key, item)
+  }
+
+  return [...uniqueItems.values()].sort((a, b) => {
+    const codeComparison = String(a.assetCode ?? '').localeCompare(String(b.assetCode ?? ''), 'ko')
+    if (codeComparison !== 0) return codeComparison
+
+    return String(a.renterId ?? '').localeCompare(String(b.renterId ?? ''), 'ko')
+  })
+}
+
+function toOwnedRow(
+  item: OwnedAssetDetail,
+  status: OwnedAssetDetailStatus,
+  page: number,
+  index: number,
+): DetailRow {
   const owner = ownedAssetOwnerText(item, status)
   const department = textValue(item.departmentName) || '부서 미지정'
 
   return {
-    id: item.assetId,
+    id: `${status}-${page}-${item.assetId}-${item.renterId ?? 'unassigned'}-${index}`,
     kind: item.assetType === 'TANGIBLE'
       ? '유형자산'
       : item.assetType === 'INTANGIBLE'
