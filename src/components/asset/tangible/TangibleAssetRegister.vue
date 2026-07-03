@@ -109,8 +109,6 @@
             v-model="formData.purchaseDate"
             type="date"
             label="구매일"
-            :min="minimumDate"
-            disable-past-month-navigation
             placeholder="구매일 선택"
             required
           />
