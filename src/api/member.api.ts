@@ -3,7 +3,8 @@ import type {
   Member,
   MemberRegisterRequest,
   MemberListFilter,
-  MemberResignResponse,
+  MemberOffboardingStartRequest,
+  MemberOffboardingStartResponse,
   DepartmentChangeRequest,
   DepartmentChangeResponse,
   PageResponse,
@@ -18,9 +19,11 @@ export const memberApi = {
   create: (body: MemberRegisterRequest) =>
     api.post<Member>('/members', body),
 
-  /** 사원 퇴사 처리 */
-  resign: (memberId: Member['memberId']) =>
-    api.patch<MemberResignResponse>(`/members/${memberId}/resign`),
+  /** 사원 퇴사 처리 시작 */
+  startOffboarding: (
+    memberId: Member['memberId'],
+    body: MemberOffboardingStartRequest = {},
+  ) => api.post<MemberOffboardingStartResponse>(`/members/${memberId}/offboarding/start`, body),
 
   /** 사원 소속 부서 변경 */
   changeDepartment: (memberId: Member['memberId'], body: DepartmentChangeRequest) =>
