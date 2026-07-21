@@ -621,11 +621,12 @@ import {
   PackageCheck,
   RefreshCw,
   ReceiptText,
+  Save,
   ShieldCheck,
   TicketCheck,
   XCircle,
 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 
 import { ApiError, fileApi, intangibleItemApi, tangibleItemApi, ticketApi } from '@/api'
 import BaseDrawer from '@/components/common/BaseDrawer.vue'
@@ -666,6 +667,11 @@ import {
   TANGIBLE_STATUS_LABEL,
 } from '@/utils/labels'
 
+import {
+  useTicketChatSocket,
+  type TicketCommentEvent,
+} from '@/composables/useTicketChatSocket'
+
 interface DetailItem {
   label: string
   value: string
@@ -688,6 +694,11 @@ interface RequestDetailColumn {
 interface RequestDetailReason {
   label: string
   value: string
+}
+
+interface TicketCommentDeletedPayload {
+  commentId: number
+  deletedAt: string
 }
 
 type ApproverType = 'DEPARTMENT_MANAGER' | 'ASSET_TEAM'
@@ -715,6 +726,7 @@ const UNIMPLEMENTED_WORKFLOW_TYPES = new Set([
   'ASSET_RETURN',
   'PURCHASE_RETURN',
 ])
+const COMMENT_ACTION_TIMEOUT_MS = 10000
 
 const props = defineProps<{
   ticketId?: string
@@ -728,6 +740,14 @@ const emit = defineEmits<{
 
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
+const {
+  connectionError: ticketChatConnectionError,
+  connect: connectTicketChat,
+  createComment: sendCreateComment,
+  updateComment: sendUpdateComment,
+  deleteComment: sendDeleteComment,
+  disconnect: disconnectTicketChat,
+} = useTicketChatSocket()
 
 const ticket = ref<TicketDetail | null>(null)
 const comments = ref<TicketComment[]>([])
@@ -779,7 +799,10 @@ const maintenanceCompleteSubmitErrorMessage = ref('')
 const purchaseRequestAssignable = ref(false)
 const commentSubmitVersion = ref(0)
 const commentActionVersion = ref(0)
-let commentActionRequestVersion = 0
+let ticketPageRequestVersion = 0
+const handledCommentEventIds = new Set<string>()
+let commentSubmitTimeoutId: ReturnType<typeof window.setTimeout> | null = null
+let commentActionTimeoutId: ReturnType<typeof window.setTimeout> | null = null
 
 const isDepartmentManagerRole = computed(() => authStore.currentRole === 'DEPARTMENT_MANAGER')
 const isAssetTeamRole = computed(() => (
@@ -1808,6 +1831,90 @@ async function loadComments() {
   }
 }
 
+function handleTicketCommentEvent(event: TicketCommentEvent) {
+  debugTicketCommentEvent('comment event received', {
+    eventType: event.eventType,
+    eventTicketId: event.ticketId,
+    currentTicketId: props.ticketId,
+  })
+
+  if (!props.ticketId || event.ticketId !== props.ticketId) return
+  if (!shouldHandleCommentEvent(event)) return
+
+  debugTicketCommentEvent('comments before', comments.value)
+
+  if (event.eventType === 'CREATED') {
+    const createdComment = event.payload as TicketComment
+    const exists = comments.value.some((comment) => comment.commentId === createdComment.commentId)
+
+    if (!exists) {
+      comments.value = [...comments.value, createdComment]
+    }
+
+    if (isCommentSubmitting.value) {
+      clearCommentSubmitTimeout()
+      isCommentSubmitting.value = false
+      commentSubmitVersion.value += 1
+      notificationStore.success('댓글이 등록되었습니다.')
+    }
+    debugTicketCommentEvent('comments after', comments.value)
+    return
+  }
+
+  if (event.eventType === 'UPDATED') {
+    const updatedComment = event.payload as TicketComment
+
+    comments.value = comments.value.map((comment) => (
+      comment.commentId === updatedComment.commentId ? updatedComment : comment
+    ))
+
+    if (updatingCommentId.value === updatedComment.commentId) {
+      clearCommentActionTimeout()
+      updatingCommentId.value = null
+      commentActionVersion.value += 1
+      notificationStore.success('댓글이 수정되었습니다.')
+    }
+    debugTicketCommentEvent('comments after', comments.value)
+    return
+  }
+
+  if (event.eventType === 'DELETED') {
+    const deletedComment = event.payload as TicketCommentDeletedPayload
+
+    comments.value = comments.value.filter((comment) => comment.commentId !== deletedComment.commentId)
+
+    if (deletingCommentId.value === deletedComment.commentId) {
+      clearCommentActionTimeout()
+      deletingCommentId.value = null
+      commentToDelete.value = null
+      commentActionVersion.value += 1
+      notificationStore.success('댓글이 삭제되었습니다.')
+    }
+    debugTicketCommentEvent('comments after', comments.value)
+  }
+}
+
+function shouldHandleCommentEvent(event: TicketCommentEvent) {
+  if (!event.eventId) return true
+  if (handledCommentEventIds.has(event.eventId)) return false
+
+  handledCommentEventIds.add(event.eventId)
+  return true
+}
+
+function debugTicketCommentEvent(message: string, value?: unknown) {
+  if (import.meta.env.DEV) {
+    console.log(`[ticket-detail] ${message}`, value)
+  }
+}
+
+function connectCurrentTicketChat(ticketId: string) {
+  const didStartConnection = connectTicketChat(ticketId, handleTicketCommentEvent)
+  if (!didStartConnection) {
+    commentsErrorMessage.value = ticketChatConnectionError.value ?? '채팅 서버 연결을 시작하지 못했습니다.'
+  }
+}
+
 async function reloadAfterAction() {
   await loadTicketDetail()
   emit('updated')
@@ -2297,53 +2404,38 @@ async function handleAssetAssign(payload: AssetItemAssignPayload) {
   }
 }
 
-async function handleCommentSubmit(content: string) {
+function handleCommentSubmit(content: string) {
   if (!props.ticketId || isCommentSubmitting.value) return
 
   isCommentSubmitting.value = true
   commentSubmitErrorMessage.value = ''
 
-  try {
-    const response = await ticketApi.addComment(props.ticketId, content)
-    comments.value = [...comments.value, response.data]
-    commentSubmitVersion.value += 1
-    notificationStore.success('댓글이 등록되었습니다.')
-  } catch (error) {
-    commentSubmitErrorMessage.value = error instanceof Error
-      ? error.message
-      : '댓글을 등록하지 못했습니다.'
-  } finally {
+  const didSend = sendCreateComment(props.ticketId, { content })
+  if (!didSend) {
+    clearCommentSubmitTimeout()
     isCommentSubmitting.value = false
+    commentSubmitErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 등록하지 못했습니다.'
+    return
   }
+
+  startCommentSubmitTimeout()
 }
 
-async function handleCommentUpdate(commentId: number, content: string) {
+function handleCommentUpdate(commentId: number, content: string) {
   if (!props.ticketId || updatingCommentId.value !== null || deletingCommentId.value !== null) return
 
-  const requestVersion = ++commentActionRequestVersion
   updatingCommentId.value = commentId
   commentActionErrorMessage.value = ''
 
-  try {
-    const response = await ticketApi.updateComment(props.ticketId, commentId, content)
-    if (requestVersion !== commentActionRequestVersion) return
-
-    comments.value = comments.value.map((comment) => (
-      comment.commentId === commentId ? response.data : comment
-    ))
-    commentActionVersion.value += 1
-    notificationStore.success('댓글이 수정되었습니다.')
-  } catch (error) {
-    if (requestVersion !== commentActionRequestVersion) return
-
-    commentActionErrorMessage.value = error instanceof Error
-      ? error.message
-      : '댓글을 수정하지 못했습니다.'
-  } finally {
-    if (requestVersion === commentActionRequestVersion) {
-      updatingCommentId.value = null
-    }
+  const didSend = sendUpdateComment(props.ticketId, commentId, { content })
+  if (!didSend) {
+    clearCommentActionTimeout()
+    updatingCommentId.value = null
+    commentActionErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 수정하지 못했습니다.'
+    return
   }
+
+  startCommentActionTimeout(commentId, '댓글 수정 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.')
 }
 
 function handleCommentDeleteRequest(comment: TicketComment) {
@@ -2358,40 +2450,70 @@ function handleCommentDeleteCancel() {
   commentToDelete.value = null
 }
 
-async function handleCommentDelete() {
+function handleCommentDelete() {
   const targetComment = commentToDelete.value
   if (!props.ticketId || !targetComment || deletingCommentId.value !== null) return
 
-  const requestVersion = ++commentActionRequestVersion
   deletingCommentId.value = targetComment.commentId
   commentActionErrorMessage.value = ''
 
-  try {
-    await ticketApi.deleteComment(props.ticketId, targetComment.commentId)
-    if (requestVersion !== commentActionRequestVersion) return
-
-    comments.value = comments.value.filter((comment) => comment.commentId !== targetComment.commentId)
-    commentToDelete.value = null
-    commentActionVersion.value += 1
-    notificationStore.success('댓글이 삭제되었습니다.')
-  } catch (error) {
-    if (requestVersion !== commentActionRequestVersion) return
-
-    const message = error instanceof Error ? error.message : '댓글을 삭제하지 못했습니다.'
-    commentActionErrorMessage.value = message
-    notificationStore.error('댓글 삭제 실패', message)
-  } finally {
-    if (requestVersion === commentActionRequestVersion) {
-      deletingCommentId.value = null
-    }
+  const didSend = sendDeleteComment(props.ticketId, targetComment.commentId)
+  if (!didSend) {
+    clearCommentActionTimeout()
+    deletingCommentId.value = null
+    commentActionErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 삭제하지 못했습니다.'
+    notificationStore.error('댓글 삭제 실패', commentActionErrorMessage.value)
+    return
   }
+
+  startCommentActionTimeout(targetComment.commentId, '댓글 삭제 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.')
+}
+
+function startCommentSubmitTimeout() {
+  clearCommentSubmitTimeout()
+  commentSubmitTimeoutId = window.setTimeout(() => {
+    if (!isCommentSubmitting.value) return
+    isCommentSubmitting.value = false
+    commentSubmitErrorMessage.value = '댓글 등록 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.'
+  }, COMMENT_ACTION_TIMEOUT_MS)
+}
+
+function startCommentActionTimeout(commentId: number, message: string) {
+  clearCommentActionTimeout()
+  commentActionTimeoutId = window.setTimeout(() => {
+    if (updatingCommentId.value === commentId) {
+      updatingCommentId.value = null
+      commentActionErrorMessage.value = message
+    }
+
+    if (deletingCommentId.value === commentId) {
+      deletingCommentId.value = null
+      commentActionErrorMessage.value = message
+    }
+  }, COMMENT_ACTION_TIMEOUT_MS)
+}
+
+function clearCommentSubmitTimeout() {
+  if (!commentSubmitTimeoutId) return
+  window.clearTimeout(commentSubmitTimeoutId)
+  commentSubmitTimeoutId = null
+}
+
+function clearCommentActionTimeout() {
+  if (!commentActionTimeoutId) return
+  window.clearTimeout(commentActionTimeoutId)
+  commentActionTimeoutId = null
 }
 
 function resetCommentActionState() {
-  commentActionRequestVersion += 1
+  clearCommentSubmitTimeout()
+  clearCommentActionTimeout()
+  handledCommentEventIds.clear()
   commentToDelete.value = null
+  isCommentSubmitting.value = false
   updatingCommentId.value = null
   deletingCommentId.value = null
+  commentSubmitErrorMessage.value = ''
   commentActionErrorMessage.value = ''
   commentActionVersion.value += 1
 }
@@ -2437,11 +2559,30 @@ async function loadPage() {
   await Promise.all([loadTicketDetail(), loadComments()])
 }
 
-watch(() => [props.ticketId, props.ticketType], () => {
-  resetTicketActionState()
-  resetCommentActionState()
-  void loadPage()
-})
+watch(
+  () => [props.ticketId, props.ticketType] as const,
+  async () => {
+    const requestVersion = ++ticketPageRequestVersion
+    resetTicketActionState()
+    resetCommentActionState()
+    await loadPage()
+    if (requestVersion !== ticketPageRequestVersion) return
+  },
+  { immediate: true },
+)
 
-onMounted(loadPage)
+watch(
+  () => [props.ticketId, authStore.accessToken] as const,
+  async ([ticketId, accessToken]) => {
+    await disconnectTicketChat()
+    if (ticketId && accessToken) {
+      connectCurrentTicketChat(ticketId)
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  void disconnectTicketChat()
+})
 </script>
