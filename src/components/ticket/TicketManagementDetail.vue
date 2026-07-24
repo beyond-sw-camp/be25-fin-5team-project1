@@ -2404,34 +2404,68 @@ async function handleAssetAssign(payload: AssetItemAssignPayload) {
   }
 }
 
-function handleCommentSubmit(content: string) {
+async function handleCommentSubmit(content: string) {
   if (!props.ticketId || isCommentSubmitting.value) return
 
+  const ticketId = props.ticketId
   isCommentSubmitting.value = true
   commentSubmitErrorMessage.value = ''
 
-  const didSend = sendCreateComment(props.ticketId, { content })
+  const didSend = sendCreateComment(ticketId, { content })
   if (!didSend) {
     clearCommentSubmitTimeout()
-    isCommentSubmitting.value = false
-    commentSubmitErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 등록하지 못했습니다.'
+    try {
+      const response = await ticketApi.addComment(ticketId, content)
+      const createdComment = response.data
+      const exists = comments.value.some(
+        (comment) => comment.commentId === createdComment.commentId,
+      )
+
+      if (!exists) {
+        comments.value = [...comments.value, createdComment]
+      }
+
+      commentSubmitVersion.value += 1
+      notificationStore.success('댓글이 등록되었습니다.')
+    } catch (error) {
+      commentSubmitErrorMessage.value = error instanceof Error
+        ? error.message
+        : '댓글을 등록하지 못했습니다.'
+      notificationStore.error('댓글 등록 실패', commentSubmitErrorMessage.value)
+    } finally {
+      isCommentSubmitting.value = false
+    }
     return
   }
 
   startCommentSubmitTimeout()
 }
 
-function handleCommentUpdate(commentId: number, content: string) {
+async function handleCommentUpdate(commentId: number, content: string) {
   if (!props.ticketId || updatingCommentId.value !== null || deletingCommentId.value !== null) return
 
+  const ticketId = props.ticketId
   updatingCommentId.value = commentId
   commentActionErrorMessage.value = ''
 
-  const didSend = sendUpdateComment(props.ticketId, commentId, { content })
+  const didSend = sendUpdateComment(ticketId, commentId, { content })
   if (!didSend) {
     clearCommentActionTimeout()
-    updatingCommentId.value = null
-    commentActionErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 수정하지 못했습니다.'
+    try {
+      const response = await ticketApi.updateComment(ticketId, commentId, content)
+      comments.value = comments.value.map((comment) => (
+        comment.commentId === commentId ? response.data : comment
+      ))
+      commentActionVersion.value += 1
+      notificationStore.success('댓글이 수정되었습니다.')
+    } catch (error) {
+      commentActionErrorMessage.value = error instanceof Error
+        ? error.message
+        : '댓글을 수정하지 못했습니다.'
+      notificationStore.error('댓글 수정 실패', commentActionErrorMessage.value)
+    } finally {
+      updatingCommentId.value = null
+    }
     return
   }
 
@@ -2450,19 +2484,33 @@ function handleCommentDeleteCancel() {
   commentToDelete.value = null
 }
 
-function handleCommentDelete() {
+async function handleCommentDelete() {
   const targetComment = commentToDelete.value
   if (!props.ticketId || !targetComment || deletingCommentId.value !== null) return
 
+  const ticketId = props.ticketId
   deletingCommentId.value = targetComment.commentId
   commentActionErrorMessage.value = ''
 
-  const didSend = sendDeleteComment(props.ticketId, targetComment.commentId)
+  const didSend = sendDeleteComment(ticketId, targetComment.commentId)
   if (!didSend) {
     clearCommentActionTimeout()
-    deletingCommentId.value = null
-    commentActionErrorMessage.value = '채팅 서버에 연결되어 있지 않아 댓글을 삭제하지 못했습니다.'
-    notificationStore.error('댓글 삭제 실패', commentActionErrorMessage.value)
+    try {
+      await ticketApi.deleteComment(ticketId, targetComment.commentId)
+      comments.value = comments.value.filter(
+        (comment) => comment.commentId !== targetComment.commentId,
+      )
+      commentToDelete.value = null
+      commentActionVersion.value += 1
+      notificationStore.success('댓글이 삭제되었습니다.')
+    } catch (error) {
+      commentActionErrorMessage.value = error instanceof Error
+        ? error.message
+        : '댓글을 삭제하지 못했습니다.'
+      notificationStore.error('댓글 삭제 실패', commentActionErrorMessage.value)
+    } finally {
+      deletingCommentId.value = null
+    }
     return
   }
 
