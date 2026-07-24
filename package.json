@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "type-check": "vue-tsc --noEmit",
+    "type-check": "vue-tsc -b --noEmit",
     "build": "vue-tsc -b && vite build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
