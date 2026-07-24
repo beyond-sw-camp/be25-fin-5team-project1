@@ -18,7 +18,7 @@ export interface LoginResponse {
   email: string
   departmentId: string
   departmentName: string
-  role: Role
+  roleCode: Role
   status: MemberStatus
   accessToken: string
   refreshToken?: string

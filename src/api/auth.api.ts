@@ -12,7 +12,7 @@ export const authApi = {
     api.post<LoginResponse>('/auth/login', body),
 
   logout: (): ApiResult<null> =>
-    api.post<null>('/auth/logout'),
+    api.post<null>('/auth/logout', null, { skipAuthRefresh: true }),
 
   reissue: (): ApiResult<{ accessToken: string }> =>
     api.post<{ accessToken: string }>('/auth/reissue'),
