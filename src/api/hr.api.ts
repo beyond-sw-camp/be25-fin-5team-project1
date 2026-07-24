@@ -1,5 +1,9 @@
 import api from './client'
 import type {
+  ApiResult,
+  PageResponse,
+} from '@/types'
+import type {
   HrEventId,
   HrEventCreateRequest,
   HrEventAssetTargetResponse,
@@ -8,24 +12,23 @@ import type {
   HrTemplateCreateRequest,
   HrTemplateResponse,
 } from '@/types/hr'
-import type { PageResponse } from '@/types'
 
 export const hrApi = {
   // HR 템플릿
-  createTemplate(payload: HrTemplateCreateRequest) {
+  createTemplate(payload: HrTemplateCreateRequest): ApiResult<HrTemplateResponse> {
     return api.post<HrTemplateResponse>(
       '/hr-templates',
       payload,
     )
   },
 
-  getTemplate() {
+  getTemplate(): ApiResult<HrTemplateResponse> {
     return api.get<HrTemplateResponse>(
       '/hr-templates',
     )
   },
 
-  deleteTemplate() {
+  deleteTemplate(): ApiResult<HrTemplateResponse> {
     return api.delete<HrTemplateResponse>(
       '/hr-templates',
     )
@@ -33,33 +36,33 @@ export const hrApi = {
 
   // HR 이벤트 
 
-  getEvents(params?: HrEventSearchRequest) {
+  getEvents(params?: HrEventSearchRequest): ApiResult<PageResponse<HrEventResponse>> {
     return api.get<PageResponse<HrEventResponse>>(
       '/hr-events',
-      params as Record<string, unknown>,
+      params,
     )
   },
 
-  createEvent(payload: HrEventCreateRequest) {
+  createEvent(payload: HrEventCreateRequest): ApiResult<HrEventResponse> {
     return api.post<HrEventResponse>(
       '/hr-events',
       payload,
     )
   },
 
-  getEventTargets(eventId: HrEventId) {
+  getEventTargets(eventId: HrEventId): ApiResult<HrEventAssetTargetResponse[]> {
     return api.get<HrEventAssetTargetResponse[]>(
       `/hr-events/${encodeURIComponent(String(eventId))}/targets`,
     )
   },
 
-  deleteEvent(eventId: HrEventId) {
+  deleteEvent(eventId: HrEventId): ApiResult<HrEventResponse> {
     return api.delete<HrEventResponse>(
       `/hr-events/${encodeURIComponent(String(eventId))}`,
     )
   },
 
-  completeEvent(eventId: HrEventId) {
+  completeEvent(eventId: HrEventId): ApiResult<HrEventResponse> {
     return api.patch<HrEventResponse>(
       `/hr-events/${encodeURIComponent(String(eventId))}/complete`,
     )

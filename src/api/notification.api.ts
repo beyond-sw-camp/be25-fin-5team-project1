@@ -1,5 +1,6 @@
 import api, { ApiError } from './client'
 import type {
+  ApiResult,
   NotificationListResponse,
   NotificationReadAllResponse,
   NotificationReadResponse,
@@ -9,11 +10,11 @@ import type {
 const NOTIFICATION_BASE = '/notifications'
 
 export const notificationApi = {
-  getSubscribePath() {
+  getSubscribePath(): string {
     return `${NOTIFICATION_BASE}/subscribe`
   },
 
-  async getList(params?: { page?: number; size?: number }) {
+  async getList(params?: { page?: number; size?: number }): ApiResult<NotificationListResponse> {
     try {
       return await api.get<NotificationListResponse>(NOTIFICATION_BASE, params)
     } catch (error) {
@@ -24,15 +25,15 @@ export const notificationApi = {
     }
   },
 
-  markAllAsRead() {
+  markAllAsRead(): ApiResult<NotificationReadAllResponse> {
     return api.patch<NotificationReadAllResponse>(`${NOTIFICATION_BASE}/read-all`)
   },
 
-  markAsRead(notificationId: number) {
+  markAsRead(notificationId: number): ApiResult<NotificationReadResponse> {
     return api.patch<NotificationReadResponse>(`${NOTIFICATION_BASE}/${notificationId}/read`)
   },
 
-  getUnreadCount() {
+  getUnreadCount(): ApiResult<NotificationUnreadCountResponse> {
     return api.get<NotificationUnreadCountResponse>(`${NOTIFICATION_BASE}/unread-count`)
   },
 }

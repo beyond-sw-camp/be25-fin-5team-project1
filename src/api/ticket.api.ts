@@ -470,7 +470,7 @@ export const ticketApi = {
   getList: async (params?: TicketListFilter) => {
     const response = await api.get<PageResponse<TicketListItemResponse>>(
       '/tickets',
-      params as Record<string, unknown>,
+      params,
     )
     return normalizeTicketListResponse(response)
   },

@@ -2,11 +2,26 @@
 // 공통 API 응답 타입
 // =====================================================
 
+
+export type ApiRequestParams = object
+
 export interface ApiResponse<T = null> {
+  status: number
+  errorCode: null
+  message: string
+  data: T
+}
+
+export type ApiResult<T = null> = Promise<ApiResponse<T>>
+
+export interface ApiErrorResponse {
   status: number
   errorCode: string | null
   message: string
-  data: T
+  data?: null
+  details?: unknown
+  path?: string
+  timestamp?: string
 }
 
 export interface PageResponse<T> {
@@ -15,6 +30,10 @@ export interface PageResponse<T> {
   size: number
   totalElements: number
   totalPages: number
+  first?: boolean
+  last?: boolean
+  empty?: boolean
+  numberOfElements?: number
 }
 
 export interface DropdownOption {

@@ -1,5 +1,6 @@
 import api from './client'
 import type {
+  ApiResult,
   Company,
   CompanyCreateRequest,
   CompanyDeleteResponse,
@@ -8,12 +9,12 @@ import type {
 } from '@/types'
 
 export const companyApi = {
-  getList: (params?: CompanyListFilter) =>
-    api.get<CompanyPage>('/companies', params as Record<string, unknown>),
+  getList: (params?: CompanyListFilter): ApiResult<CompanyPage> =>
+    api.get<CompanyPage>('/companies', params),
 
-  create: (body: CompanyCreateRequest) =>
+  create: (body: CompanyCreateRequest): ApiResult<Company> =>
     api.post<Company>('/companies', body),
 
-  delete: (companyId: Company['companyId']) =>
+  delete: (companyId: Company['companyId']): ApiResult<CompanyDeleteResponse> =>
     api.delete<CompanyDeleteResponse>(`/companies/${companyId}`),
 }

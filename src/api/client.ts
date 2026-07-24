@@ -3,7 +3,7 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import type { ApiResponse } from '@/types'
+import type { ApiErrorResponse, ApiRequestParams, ApiResponse, ApiResult } from '@/types'
 import { AUTH_EXPIRED_EVENT } from '@/utils/authSession'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -95,7 +95,7 @@ function clearStoredAuth() {
 
 httpClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<ApiResponse<unknown>>) => {
+  async (error: AxiosError<ApiErrorResponse>) => {
     const originalRequest = error.config as RetryRequestConfig | undefined
     const isUnauthorized = error.response?.status === 401
     const isForbidden = error.response?.status === 403
@@ -145,31 +145,41 @@ httpClient.interceptors.response.use(
   },
 )
 
-async function request<T>(config: AxiosRequestConfig): Promise<ApiResponse<T>> {
+async function request<T>(config: AxiosRequestConfig): ApiResult<T> {
   const response = await httpClient.request<ApiResponse<T>>(config)
   return response.data
 }
 
-export const api = {
-  get: <T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'GET', url, params }),
+interface ApiClient {
+  get<TResponse>(url: string, params?: ApiRequestParams, config?: AxiosRequestConfig): ApiResult<TResponse>
+  post<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig): ApiResult<TResponse>
+  put<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig): ApiResult<TResponse>
+  patch<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig): ApiResult<TResponse>
+  delete<TResponse = null>(url: string, config?: AxiosRequestConfig): ApiResult<TResponse>
+  upload<TResponse>(url: string, formData: FormData, config?: AxiosRequestConfig): ApiResult<TResponse>
+  download(url: string, config?: AxiosRequestConfig): Promise<Blob>
+}
 
-  post: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'POST', url, data }),
+export const api: ApiClient = {
+  get: <TResponse>(url: string, params?: ApiRequestParams, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'GET', url, params }),
 
-  put: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'PUT', url, data }),
+  post: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'POST', url, data }),
 
-  patch: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'PATCH', url, data }),
+  put: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'PUT', url, data }),
 
-  delete: <T>(url: string, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'DELETE', url }),
+  patch: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'PATCH', url, data }),
 
-  upload: <T>(url: string, formData: FormData, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'POST', url, data: formData }),
+  delete: <TResponse = null>(url: string, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'DELETE', url }),
 
-  download: async (url: string, config?: AxiosRequestConfig) => {
+  upload: <TResponse>(url: string, formData: FormData, config?: AxiosRequestConfig) =>
+    request<TResponse>({ ...config, method: 'POST', url, data: formData }),
+
+  download: async (url: string, config?: AxiosRequestConfig): Promise<Blob> => {
     const response = await httpClient.get<Blob>(url, {
       ...config,
       responseType: 'blob',
