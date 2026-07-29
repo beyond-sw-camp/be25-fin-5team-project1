@@ -1,11 +1,11 @@
 <template>
-  <TicketDetailCard title="커뮤니케이션" class="h-full min-h-0 lg:contain-[size]">
+  <TicketDetailCard title="커뮤니케이션" class="h-full min-h-[380px] sm:min-h-[440px]">
     <template #icon>
       <MessageSquareText :size="18" class="text-primary" />
     </template>
 
     <div class="flex h-full min-h-0 flex-col">
-      <div ref="commentListRef" class="min-h-0 flex-1 basis-0 space-y-4 overflow-y-auto pr-1">
+      <div ref="commentListRef" class="min-h-44 flex-1 basis-0 space-y-4 overflow-y-auto pr-1">
         <div v-if="loading" class="flex min-h-40 items-center justify-center text-sm text-text-sub">
           <LoaderCircle :size="18" class="mr-2 animate-spin" />
           댓글을 불러오는 중입니다.
@@ -222,6 +222,12 @@ const isCommentActionLocked = computed(() => (
   || props.updatingCommentId !== null
   || props.deletingCommentId !== null
 ))
+const lastCommentRenderKey = computed(() => {
+  const lastComment = props.comments.at(-1)
+  return lastComment
+    ? `${lastComment.commentId}-${lastComment.updatedAt}-${lastComment.content}`
+    : ''
+})
 
 function isMine(comment: TicketComment) {
   return comment.writerId === props.currentMemberId
@@ -268,7 +274,9 @@ async function scrollCommentsToBottom() {
   const commentList = commentListRef.value
   if (!commentList) return
 
-  commentList.scrollTop = commentList.scrollHeight
+  requestAnimationFrame(() => {
+    commentList.scrollTop = commentList.scrollHeight
+  })
 }
 
 watch(() => props.submitVersion, () => {
@@ -281,7 +289,7 @@ watch(() => props.actionVersion, () => {
 })
 
 watch(
-  [() => props.comments.length, () => props.loading],
+  [lastCommentRenderKey, () => props.loading],
   () => {
     if (props.loading || props.comments.length === 0) return
     void scrollCommentsToBottom()
