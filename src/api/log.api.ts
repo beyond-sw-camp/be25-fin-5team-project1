@@ -1,5 +1,5 @@
 import api from './client'
-import type { ActivityLog, AuditLog, LogListFilter, PageResponse } from '@/types'
+import type { ActivityLog, ApiResult, AuditLog, LogListFilter, PageResponse } from '@/types'
 
 function compactParams(params?: LogListFilter) {
   if (!params) return undefined
@@ -10,9 +10,9 @@ function compactParams(params?: LogListFilter) {
 }
 
 export const logApi = {
-  getAuditLogs: (params?: LogListFilter) =>
+  getAuditLogs: (params?: LogListFilter): ApiResult<PageResponse<AuditLog>> =>
     api.get<PageResponse<AuditLog>>('/audit-logs', compactParams(params)),
 
-  getActivityLogs: (params?: LogListFilter) =>
+  getActivityLogs: (params?: LogListFilter): ApiResult<PageResponse<ActivityLog>> =>
     api.get<PageResponse<ActivityLog>>('/activity-logs', compactParams(params)),
 }

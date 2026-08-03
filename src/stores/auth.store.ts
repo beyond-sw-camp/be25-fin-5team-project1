@@ -3,8 +3,13 @@ import { computed, ref } from 'vue'
 
 import { authApi } from '@/api'
 import type { AuthUser, LoginRequest, PasswordChangeRequest, Role } from '@/types'
+import {
+  AUTH_TOKEN_REFRESHED_EVENT,
+  clearStoredAccessToken,
+  getStoredAccessToken,
+  setStoredAccessToken,
+} from '@/utils/authSession'
 
-const ACCESS_TOKEN_KEY = 'accessToken'
 const AUTH_USER_KEY = 'authUser'
 const VALID_ROLES: Role[] = [
   'SUPER_ADMIN',
@@ -95,9 +100,18 @@ function withTokenClaims(userInfo: AuthUser, token: string): AuthUser | null {
   }
 }
 
+function isTokenExpired(token: string) {
+  const payload = decodeTokenPayload(token)
+  const expiresAt = typeof payload?.exp === 'number' ? payload.exp : null
+
+  if (!expiresAt) return false
+
+  return Date.now() >= expiresAt * 1000
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<AuthUser | null>(null)
-  const accessToken = ref<string | null>(localStorage.getItem(ACCESS_TOKEN_KEY))
+  const accessToken = ref<string | null>(getStoredAccessToken())
   const isLoading = ref(false)
   const isChangingPassword = ref(false)
 
@@ -124,8 +138,7 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = normalizedUserInfo
       accessToken.value = token
 
-      localStorage.setItem(ACCESS_TOKEN_KEY, token)
-      localStorage.removeItem('refreshToken')
+      setStoredAccessToken(token)
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalizedUserInfo))
 
       return true
@@ -160,22 +173,25 @@ export const useAuthStore = defineStore('auth', () => {
   function clearAuth() {
     user.value = null
     accessToken.value = null
-    localStorage.removeItem(ACCESS_TOKEN_KEY)
-    localStorage.removeItem('refreshToken')
+    clearStoredAccessToken()
     localStorage.removeItem(AUTH_USER_KEY)
   }
 
   async function restoreSession() {
-    const token = localStorage.getItem(ACCESS_TOKEN_KEY)
     const storedUser = localStorage.getItem(AUTH_USER_KEY)
 
-    if (!token || !storedUser) {
+    if (!storedUser) {
       clearAuth()
       return false
     }
 
     try {
+      const storedToken = getStoredAccessToken()
+      const token = storedToken && !isTokenExpired(storedToken)
+        ? storedToken
+        : (await authApi.reissue()).data.accessToken
       const restoredUser = withTokenClaims(JSON.parse(storedUser) as AuthUser, token)
+
       if (!restoredUser) {
         clearAuth()
         return false
@@ -183,12 +199,23 @@ export const useAuthStore = defineStore('auth', () => {
 
       user.value = restoredUser
       accessToken.value = token
+      setStoredAccessToken(token)
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user.value))
       return true
     } catch {
       clearAuth()
       return false
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(AUTH_TOKEN_REFRESHED_EVENT, (event) => {
+      const token = event instanceof CustomEvent && typeof event.detail?.accessToken === 'string'
+        ? event.detail.accessToken
+        : getStoredAccessToken()
+
+      accessToken.value = token
+    })
   }
 
   return {

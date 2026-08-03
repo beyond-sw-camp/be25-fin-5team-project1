@@ -3,15 +3,23 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import type { ApiResponse } from '@/types'
-import { AUTH_EXPIRED_EVENT } from '@/utils/authSession'
+import type { ApiErrorResponse, ApiRequestParams, ApiResponse, ApiResult } from '@/types'
+import {
+  clearStoredAccessToken,
+  getStoredAccessToken,
+  notifyAuthExpired,
+  setStoredAccessToken,
+} from '@/utils/authSession'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-const ACCESS_TOKEN_KEY = 'accessToken'
-const REFRESH_TOKEN_KEY = 'refreshToken'
 
 interface RetryRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
+  skipAuthRefresh?: boolean
+}
+
+type ApiClientRequestConfig = AxiosRequestConfig & {
+  skipAuthRefresh?: boolean
 }
 
 interface RefreshResponse {
@@ -59,7 +67,7 @@ export const httpClient = axios.create({
 })
 
 httpClient.interceptors.request.use((config) => {
-  const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY)
+  const accessToken = getStoredAccessToken()
 
   if (accessToken && !isPublicAuthRequest(config.url)) {
     config.headers.Authorization = `Bearer ${accessToken}`
@@ -78,24 +86,20 @@ async function refreshAccessToken() {
   )
 
   const tokens = response.data.data
-  localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken)
+  setStoredAccessToken(tokens.accessToken)
 
   return tokens.accessToken
 }
 
 function clearStoredAuth() {
-  localStorage.removeItem(ACCESS_TOKEN_KEY)
-  localStorage.removeItem(REFRESH_TOKEN_KEY)
+  clearStoredAccessToken()
   localStorage.removeItem('authUser')
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
-  }
+  notifyAuthExpired()
 }
 
 httpClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<ApiResponse<unknown>>) => {
+  async (error: AxiosError<ApiErrorResponse>) => {
     const originalRequest = error.config as RetryRequestConfig | undefined
     const isUnauthorized = error.response?.status === 401
     const isForbidden = error.response?.status === 403
@@ -117,7 +121,13 @@ httpClient.interceptors.response.use(
       })
     }
 
-    if (isUnauthorized && originalRequest && !originalRequest._retry && !isPublicAuthEndpoint) {
+    if (
+      isUnauthorized
+      && originalRequest
+      && !originalRequest._retry
+      && !originalRequest.skipAuthRefresh
+      && !isPublicAuthEndpoint
+    ) {
       originalRequest._retry = true
 
       try {
@@ -145,31 +155,41 @@ httpClient.interceptors.response.use(
   },
 )
 
-async function request<T>(config: AxiosRequestConfig): Promise<ApiResponse<T>> {
+async function request<T>(config: AxiosRequestConfig): ApiResult<T> {
   const response = await httpClient.request<ApiResponse<T>>(config)
   return response.data
 }
 
-export const api = {
-  get: <T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'GET', url, params }),
+interface ApiClient {
+  get<TResponse>(url: string, params?: ApiRequestParams, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  post<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  put<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  patch<TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  delete<TResponse = null>(url: string, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  upload<TResponse>(url: string, formData: FormData, config?: ApiClientRequestConfig): ApiResult<TResponse>
+  download(url: string, config?: ApiClientRequestConfig): Promise<Blob>
+}
 
-  post: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'POST', url, data }),
+export const api: ApiClient = {
+  get: <TResponse>(url: string, params?: ApiRequestParams, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'GET', url, params }),
 
-  put: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'PUT', url, data }),
+  post: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'POST', url, data }),
 
-  patch: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'PATCH', url, data }),
+  put: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'PUT', url, data }),
 
-  delete: <T>(url: string, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'DELETE', url }),
+  patch: <TResponse, TRequest = unknown>(url: string, data?: TRequest, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'PATCH', url, data }),
 
-  upload: <T>(url: string, formData: FormData, config?: AxiosRequestConfig) =>
-    request<T>({ ...config, method: 'POST', url, data: formData }),
+  delete: <TResponse = null>(url: string, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'DELETE', url }),
 
-  download: async (url: string, config?: AxiosRequestConfig) => {
+  upload: <TResponse>(url: string, formData: FormData, config?: ApiClientRequestConfig) =>
+    request<TResponse>({ ...config, method: 'POST', url, data: formData }),
+
+  download: async (url: string, config?: ApiClientRequestConfig): Promise<Blob> => {
     const response = await httpClient.get<Blob>(url, {
       ...config,
       responseType: 'blob',

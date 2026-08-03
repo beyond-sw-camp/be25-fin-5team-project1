@@ -1,5 +1,6 @@
 import api from './client'
 import type {
+  ApiResult,
   OperationReportFilter,
   PurchaseRequestsReport,
   PurchaseRequestsReportFilter,
@@ -8,7 +9,7 @@ import type {
   UnreturnedAssetsReportFilter,
 } from '@/types'
 
-function compactParams(params?: Record<string, unknown>) {
+function compactParams(params?: object) {
   if (!params) return undefined
 
   return Object.fromEntries(
@@ -17,18 +18,18 @@ function compactParams(params?: Record<string, unknown>) {
 }
 
 export const reportApi = {
-  getUnreturnedAssets: (params?: UnreturnedAssetsReportFilter) =>
+  getUnreturnedAssets: (params?: UnreturnedAssetsReportFilter): ApiResult<UnreturnedAssetsReport> =>
     api.get<UnreturnedAssetsReport>('/reports/operations/unreturned-assets', compactParams({
       topDelayedUserLimit: params?.topDelayedUserLimit,
     })),
 
-  getRecovery: (params?: OperationReportFilter) =>
+  getRecovery: (params?: OperationReportFilter): ApiResult<RecoveryReport> =>
     api.get<RecoveryReport>('/reports/operations/recovery', compactParams({
       startDate: params?.startDate,
       endDate: params?.endDate,
     })),
 
-  getPurchaseRequests: (params?: PurchaseRequestsReportFilter) =>
+  getPurchaseRequests: (params?: PurchaseRequestsReportFilter): ApiResult<PurchaseRequestsReport> =>
     api.get<PurchaseRequestsReport>('/reports/operations/purchase-requests', compactParams({
       startDate: params?.startDate,
       endDate: params?.endDate,

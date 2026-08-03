@@ -3,13 +3,16 @@ import axios from 'axios'
 import { onUnmounted, ref } from 'vue'
 
 import type { ApiResponse } from '@/types'
-import { AUTH_EXPIRED_EVENT } from '@/utils/authSession'
+import {
+  getStoredAccessToken,
+  notifyAuthExpired,
+  setStoredAccessToken,
+} from '@/utils/authSession'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const SSE_BASE_URL = import.meta.env.VITE_SSE_BASE_URL
   || import.meta.env.VITE_API_BASE_URL
   || '/api/v1'
-const ACCESS_TOKEN_KEY = 'accessToken'
 const RETRY_DELAY_MS = 3000
 
 export interface SseEvent<T = unknown> {
@@ -126,7 +129,7 @@ export function useEventSource() {
     const headers: Record<string, string> = {
       Accept: 'text/event-stream',
     }
-    const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY)
+    const accessToken = getStoredAccessToken()
 
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`
@@ -143,7 +146,7 @@ export function useEventSource() {
     )
       .then((response) => {
         const token = response.data.data.accessToken
-        localStorage.setItem(ACCESS_TOKEN_KEY, token)
+        setStoredAccessToken(token)
         return token
       })
       .finally(() => {
@@ -151,12 +154,6 @@ export function useEventSource() {
       })
 
     return refreshPromise
-  }
-
-  function notifyAuthExpired() {
-    if (typeof window === 'undefined') return
-
-    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
   }
 
   function dispatch(event: { type: string; data: string }) {
